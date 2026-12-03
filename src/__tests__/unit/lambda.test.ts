@@ -51,9 +51,17 @@ function createApiGatewayEvent(overrides: Record<string, any> = {}) {
   };
 }
 
+// BetaHub's answer to POST /auth/verify.
+function verifyResponse(status: number, body: unknown) {
+  return { ok: status >= 200 && status < 300, status, json: () => Promise.resolve(body) };
+}
+
+const ACCEPTED_TOKEN = verifyResponse(200, { valid: true, token_type: 'personal_access_token' });
+
 describe('Lambda Handler', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    global.fetch = vi.fn().mockResolvedValue(ACCEPTED_TOKEN);
   });
 
   describe('request routing', () => {
@@ -138,6 +146,53 @@ describe('Lambda Handler', () => {
       const result = await handler(event);
 
       expect(result.statusCode).toBe(401);
+    });
+  });
+
+  // 2026-12-03: a client configured with a mistyped token was served as a signed-out visitor and
+  // took the public project list for its own. The session now refuses the token as it starts.
+  describe('token check when a session starts', () => {
+    const verifyCalls = () => (global.fetch as any).mock.calls.filter(([url]: [string]) => url.endsWith('auth/verify'));
+
+    it('refuses a token BetaHub does not accept, as a JSON-RPC error a client shows', async () => {
+      // What BetaHub's /auth/verify answers a token it does not know.
+      global.fetch = vi.fn().mockResolvedValue(verifyResponse(401, { valid: false, error: 'Invalid or expired token' }));
+
+      const result = await handler(createApiGatewayEvent());
+
+      // Not 401: on a 401 mcp-remote starts an OAuth sign-in this server does not offer.
+      expect(result.statusCode).toBe(200);
+      const body = JSON.parse(result.body);
+      expect(body.id).toBe(1);
+      expect(body.result).toBeUndefined();
+      expect(body.error.message).toContain('BetaHub did not accept the token');
+      expect(body.error.message).toContain('Invalid or expired token');
+      expect(result.headers['mcp-session-id']).toBeUndefined();
+    });
+
+    it('sends BetaHub the token the tools will send', async () => {
+      await handler(createApiGatewayEvent());
+
+      expect(verifyCalls()).toHaveLength(1);
+      const [, init] = verifyCalls()[0];
+      expect(init.headers.Authorization).toBe('Bearer pat-test-token-123');
+    });
+
+    it('checks the token only when a session starts', async () => {
+      const event = createApiGatewayEvent({
+        headers: { 'mcp-session-id': 'sess-1', 'mcp-protocol-version': '2025-03-26' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+      });
+
+      await handler(event);
+
+      expect(verifyCalls()).toHaveLength(0);
+    });
+
+    it('does not call a BetaHub outage a bad token', async () => {
+      global.fetch = vi.fn().mockResolvedValue(verifyResponse(503, {}));
+
+      await expect(handler(createApiGatewayEvent())).rejects.toThrow(/could not check the token/);
     });
   });
 

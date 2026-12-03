@@ -113,6 +113,19 @@ describe('Auth Module', () => {
       await expect(validateToken('invalid-token')).rejects.toThrow(AuthenticationError);
     });
 
+    it('does not take a BetaHub outage for a refused token', async () => {
+      global.fetch = mockFetch([{
+        ok: false,
+        status: 503,
+        statusText: 'Service Unavailable'
+      }]);
+
+      const error = await validateToken('pat-test-token').catch((e: unknown) => e);
+
+      expect(error).not.toBeInstanceOf(AuthenticationError);
+      expect((error as Error).message).toContain('could not check the token (HTTP 503)');
+    });
+
     it('tells an agent with an expired token how to reconnect', async () => {
       global.fetch = mockFetch([{
         ok: false,

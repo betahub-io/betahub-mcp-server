@@ -48,6 +48,8 @@ describe('Lambda Sentry reporting', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sentryMock.flush.mockResolvedValue(true);
+    // initialize checks the token with BetaHub first; it accepts the test token.
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: () => Promise.resolve({ valid: true }) });
   });
 
   afterEach(() => {

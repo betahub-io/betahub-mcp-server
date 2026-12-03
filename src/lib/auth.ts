@@ -3,9 +3,13 @@
  */
 
 import { config, getApiUrl } from '../config.js';
-import { AuthenticationError } from '../errors.js';
+import { AuthenticationError, BetaHubError } from '../errors.js';
 import { agentHint } from '../api/agentHint.js';
 import type { TokenInfo } from '../types/betahub.js';
+
+const HTTP_UNAUTHORIZED = 401;
+const HTTP_FORBIDDEN = 403;
+const TOKEN_REFUSED_STATUSES = [HTTP_UNAUTHORIZED, HTTP_FORBIDDEN];
 
 export interface AuthConfig {
   token: string;
@@ -27,6 +31,11 @@ export function loadAuthConfig(): { token?: string } {
   };
 }
 
+function refusalError(body: unknown): string | undefined {
+  const error = (body as { error?: unknown } | null | undefined)?.error;
+  return typeof error === 'string' && error.trim() !== '' ? error : undefined;
+}
+
 export async function validateToken(token: string): Promise<TokenInfo> {
   const url = getApiUrl('auth/verify');
 
@@ -40,10 +49,15 @@ export async function validateToken(token: string): Promise<TokenInfo> {
   });
 
   if (!response.ok) {
-    // An expired or revoked agent token is told how to reconnect.
-    const hint = agentHint(await response.json().catch(() => undefined));
+    // Only BetaHub refusing the token is a token problem; anything else says nothing about it.
+    if (!TOKEN_REFUSED_STATUSES.includes(response.status)) {
+      throw new BetaHubError(`BetaHub could not check the token (HTTP ${response.status})`, response.status);
+    }
+    // BetaHub says why ({ valid: false, error }), and an agent how to reconnect.
+    const body = await response.json().catch(() => undefined);
+    const reason = agentHint(body) ?? refusalError(body);
     throw new AuthenticationError(
-      `Token validation failed with status ${response.status}${hint ? `. ${hint}` : ''}`
+      `Token validation failed with status ${response.status}${reason ? `. ${reason}` : ''}`
     );
   }
 

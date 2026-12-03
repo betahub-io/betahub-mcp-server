@@ -2,6 +2,8 @@ import { IncomingMessage, ServerResponse } from 'node:http';
 import * as Sentry from '@sentry/aws-serverless';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { agentSessionFor, isInitialize, MCP_SESSION_HEADER } from './lib/agentSession.js';
+import { validateToken } from './lib/auth.js';
+import { AuthenticationError } from './errors.js';
 import { createServer } from './server.js';
 
 // Reporting is opt-in via SENTRY_DSN, supplied as a Lambda environment variable — no DSN
@@ -118,6 +120,36 @@ function lowercaseKeys(headers: Record<string, string>): Record<string, string> 
   return Object.fromEntries(Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value]));
 }
 
+// A JSON-RPC server error, like the other refusals here (-32000).
+const TOKEN_REFUSED_CODE = -32001;
+
+/** Why BetaHub refuses the token, or nothing when it accepts it. A BetaHub outage throws. */
+async function tokenRefusal(token: string): Promise<string | undefined> {
+  try {
+    await validateToken(token);
+    return undefined;
+  } catch (error) {
+    if (error instanceof AuthenticationError) return `BetaHub did not accept the token: ${error.message}`;
+    throw error;
+  }
+}
+
+// HTTP 200, not 401: on a 401 mcp-remote starts an OAuth sign-in this server does not offer,
+// and the client would never show why.
+function refusedSession(message: string, id: unknown): ApiGatewayResult {
+  return {
+    statusCode: 200,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', error: { code: TOKEN_REFUSED_CODE, message }, id }),
+  };
+}
+
+function initializeId(body: unknown): unknown {
+  const messages: unknown[] = Array.isArray(body) ? body : [body];
+  const initialize = messages.find((message) => isInitialize(message)) as { id?: unknown } | undefined;
+  return initialize?.id ?? null;
+}
+
 export async function handler(event: ApiGatewayEvent): Promise<ApiGatewayResult> {
   try {
     return await handleRequest(event);
@@ -189,6 +221,13 @@ async function handleRequest(event: ApiGatewayEvent): Promise<ApiGatewayResult> 
         id: null,
       }),
     };
+  }
+
+  // A token BetaHub does not accept is refused as the session starts (2026-12-03: a client with a
+  // mistyped token was served as a signed-out visitor and took the public project list for its own).
+  if (isInitialize(parsedBody)) {
+    const refusal = await tokenRefusal(token);
+    if (refusal) return refusedSession(refusal, initializeId(parsedBody));
   }
 
   const server = createServer();
