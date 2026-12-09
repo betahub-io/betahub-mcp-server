@@ -57,6 +57,16 @@ describe('mergeIssues / undoMergeIssues', () => {
     expect(result.note).toContain('undoMergeIssues');
   });
 
+  // Agent feedback 20: the user may want a report of a fixed bug merged, not kept open as its regression.
+  it('merges into a fixed bug as a duplicate when asked to', async () => {
+    const { client, sent } = clientAnswering(200, MERGE_RESULT);
+
+    await mergeIssues({ projectId: 'pr-1', targetIssueId: '74', duplicateIssueId: '75', asRegression: false }, client);
+
+    expect(sent().body).toEqual({ merge_with_id: '75', as_regression: false });
+    expect(mergeIssuesDefinition.inputSchema).toHaveProperty('asRegression');
+  });
+
   // A closed target (or a resolved one, where the project treats that as fixed) makes the other bug a regression.
   it('says when BetaHub linked a regression instead, with nothing to undo', async () => {
     const { client } = clientAnswering(200, { issue: '74', regression: '75' });

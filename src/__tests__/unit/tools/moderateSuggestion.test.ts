@@ -29,6 +29,11 @@ describe('moderateSuggestion', () => {
       expect(moderateSuggestionDefinition.description).toContain('Confirm with the user before changing many suggestions');
     });
 
+    // Agent feedback 20: published spam could only be declined, which tells everyone who follows it.
+    it('says a published suggestion can be rejected as spam', () => {
+      expect(moderateSuggestionDefinition.description).toContain('published suggestion that is spam');
+    });
+
     it('offers approve, reject and restore, not muting', () => {
       const schema = z.object(moderateSuggestionInputSchema);
 

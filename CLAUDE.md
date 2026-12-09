@@ -99,13 +99,15 @@ Lists issues (bug reports) from a specific BetaHub project.
 
 **Parameters:**
 - `projectId` (required): The project ID to fetch issues from
-- `status` (optional): Filter by status - `open`, `in_progress`, `needs_more_info`, `resolved`, `closed`, `wont_fix`
+- `status` (optional): Filter by status - `open`, `in_progress`, `needs_more_info`, `resolved`, `closed`, `wont_fix`, `duplicate` (merged into another bug; listed only when asked for), `pending_moderation`
 - `priority` (optional): Filter by priority - `low`, `medium`, `high`, `critical`
 - `page` (optional): Page number for pagination (default: 1)
 - `perPage` (optional): Number of items per page, max 100 (default: 20)
+- `archived` (optional): `true` lists only archived bugs; left out, archived bugs are not listed
 - `sort` (optional): `id` (default, every issue once across pages) or `heat` (hottest first, newest first among equal heat)
 
 **Response:** Returns issue information including:
+- Whether the bug is archived (`archived`)
 - Issue details (title, description, status, priority)
 - Heat and peak heat (how much attention the issue needs now; compare within one project)
 - Steps to reproduce and severity score

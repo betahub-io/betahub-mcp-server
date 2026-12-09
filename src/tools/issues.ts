@@ -22,7 +22,8 @@ export const listIssuesInputSchema = {
     .optional()
     .describe(
       'Filter issues by status. pending_moderation: reports BetaHub thinks may duplicate another, waiting for ' +
-      "the team's call (see resolveDuplicateSuggestion); visible to developers only."
+      "the team's call (see resolveDuplicateSuggestion); visible to developers only. " +
+      'duplicate: bugs merged into another, left out of the list unless asked for by this filter.'
     ),
   priority: z
     .enum(ISSUE_PRIORITIES)
@@ -64,6 +65,13 @@ export const listIssuesInputSchema = {
     })
     .optional()
     .describe('Filter issues updated before this date (ISO 8601 format, e.g., "2024-01-01" or "2024-01-01T10:00:00Z")'),
+  archived: z
+    .boolean()
+    .optional()
+    .describe(
+      'true: only archived bugs. Left out, the list leaves archived bugs out; each bug says whether it is ' +
+      'archived in `archived`.'
+    ),
   tagIds: z
     .string()
     .optional()
@@ -106,6 +114,7 @@ export async function listIssues({
   updatedAfter,
   updatedBefore,
   tagIds,
+  archived,
   sort = DEFAULT_ISSUE_LIST_SORT,
   fields,
   maxFieldLength,
@@ -123,6 +132,7 @@ export async function listIssues({
     if (updatedAfter) params.append('updated_after', updatedAfter);
     if (updatedBefore) params.append('updated_before', updatedBefore);
     if (tagIds) params.append('tag_ids', tagIds);
+    if (archived) params.append('archived', 'true');
     if (sort !== DEFAULT_ISSUE_LIST_SORT) params.append('sort', sort);
 
     const queryString = params.toString();
@@ -157,6 +167,7 @@ export async function listIssues({
               updated_after: updatedAfter,
               updated_before: updatedBefore,
               tag_ids: tagIds,
+              archived,
               sort,
             },
             project_id: projectId,

@@ -50,6 +50,7 @@ export interface ListIssuesInput {
   updatedAfter?: string;
   updatedBefore?: string;
   tagIds?: string;
+  archived?: boolean;
   sort?: IssueListSort;
   fields?: string[];
   maxFieldLength?: number;
@@ -201,6 +202,7 @@ export interface MergeIssuesInput {
   projectId: string;
   targetIssueId: string;
   duplicateIssueId: string;
+  asRegression?: boolean;
 }
 
 export interface UndoMergeIssuesInput {

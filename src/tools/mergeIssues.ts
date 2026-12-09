@@ -23,6 +23,10 @@ export const mergeIssuesInputSchema = {
   projectId: projectIdField,
   targetIssueId: scopedIdField('The bug to keep'),
   duplicateIssueId: scopedIdField('The bug that duplicates it'),
+  asRegression: z.boolean().optional()
+    .describe('Only when the target is closed (or resolved, where the project counts that as fixed): false merges ' +
+      'the other bug as a duplicate instead of linking it as a regression. Left out: regression. Ask the user ' +
+      'which they want when the report may be a new occurrence of a fixed bug.'),
 };
 
 export const undoMergeIssuesInputSchema = {
@@ -38,8 +42,9 @@ export const mergeIssuesDefinition = {
   description:
     'Merge a duplicate bug into the target bug: the duplicate gets the status duplicate and points to the target; ' +
     'when the target is closed (or resolved, where the project counts that as fixed), BetaHub instead links the ' +
-    'other bug as a regression of it and leaves it open, with nothing to undo. The change is visible to the team ' +
-    '(activity feed, marked as made through this agent), and the new status can show on public boards and in ' +
+    'other bug as a regression of it and leaves it open, with nothing to undo, unless asRegression is false. ' +
+    'The change is visible to the team (activity feed, marked as made through this agent), and the new status ' +
+    'can show on public boards and in ' +
     "notifications to the duplicate's reporter. Keep the returned `undo` object: undoMergeIssues takes it to " +
     'reverse the merge. Confirm with the user first; findSimilarIssues finds candidates.',
   inputSchema: mergeIssuesInputSchema,
@@ -56,18 +61,19 @@ export const undoMergeIssuesDefinition = {
 };
 
 export async function mergeIssues(
-  { projectId, targetIssueId, duplicateIssueId }: MergeIssuesInput,
+  { projectId, targetIssueId, duplicateIssueId, asRegression }: MergeIssuesInput,
   apiClient?: BetaHubApiClient
 ): Promise<ToolResponse> {
   try {
     const client = apiClient || getApiClient();
     const result = await client.post<MergeIssuesResponse>(issuePath(projectId, targetIssueId, 'merge'), {
       merge_with_id: duplicateIssueId,
+      ...(asRegression === false && { as_regression: false }),
     });
     const note = 'regression' in result
       ? `Bug ${result.regression} was not marked as a duplicate: bug ${result.issue} is closed (or resolved, where ` +
         'the project counts that as fixed), so BetaHub linked it as a regression of that bug and left it open. ' +
-        'There is nothing to undo.'
+        'There is nothing to undo. To merge it as a duplicate instead, call mergeIssues again with asRegression: false.'
       : 'To reverse this merge, call undoMergeIssues with targetIssueId and the values in `undo`.';
     return jsonResponse({ project_id: projectId, ...result, note });
   } catch (error) {

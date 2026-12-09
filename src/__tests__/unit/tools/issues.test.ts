@@ -190,6 +190,26 @@ describe('Issues Tool', () => {
       expect(issue.peak_heat).toBe(52);
     });
 
+    // Agent feedback 20: the list leaves archived bugs out, and did not say which bugs were archived.
+    it('lists only archived bugs with archived: true', async () => {
+      mockClient.get.mockResolvedValue(createIssuesResponse(1));
+
+      const result = await listIssues({ projectId: 'pr-test', archived: true });
+
+      expect(mockClient.get).toHaveBeenCalledWith('projects/pr-test/issues.json?archived=true');
+      expect(JSON.parse(result.content[0].text).filters.archived).toBe(true);
+    });
+
+    it('returns whether each issue is archived', async () => {
+      const response = createIssuesResponse(1);
+      response.issues[0] = { ...response.issues[0], archived: true };
+      mockClient.get.mockResolvedValue(response);
+
+      const result = await listIssues({ projectId: 'pr-test', archived: true });
+
+      expect(JSON.parse(result.content[0].text).issues[0].archived).toBe(true);
+    });
+
     it('should handle 404 errors as NotFoundError', async () => {
       mockClient.get.mockRejectedValue(new ApiError('API request failed: Not Found', 404, 'endpoint'));
 

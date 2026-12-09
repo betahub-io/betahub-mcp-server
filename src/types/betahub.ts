@@ -99,6 +99,7 @@ export interface Issue {
   // How much attention the bug needs now; compare only within one project.
   heat?: number;
   peak_heat?: number | null;
+  archived?: boolean;
   token?: string;
 }
 
