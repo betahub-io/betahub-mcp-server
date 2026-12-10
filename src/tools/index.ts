@@ -47,7 +47,14 @@ import {
   createDiscordForm, createDiscordFormDefinition, createDiscordFormInputSchema,
   updateDiscordForm, updateDiscordFormDefinition, updateDiscordFormInputSchema,
 } from './discordForms.js';
-import { setSuggestionStatus, setSuggestionStatusDefinition, setSuggestionStatusInputSchema } from './suggestionStatus.js';
+import {
+  bulkSetSuggestionStatus, bulkSetSuggestionStatusDefinition, bulkSetSuggestionStatusInputSchema,
+  setSuggestionStatus, setSuggestionStatusDefinition, setSuggestionStatusInputSchema,
+} from './suggestionStatus.js';
+import {
+  bulkMergeIssues, bulkMergeIssuesDefinition, bulkMergeIssuesInputSchema,
+  bulkMergeSuggestions, bulkMergeSuggestionsDefinition, bulkMergeSuggestionsInputSchema,
+} from './bulkMerge.js';
 import { moderateSuggestion, moderateSuggestionDefinition, moderateSuggestionInputSchema } from './moderateSuggestion.js';
 import {
   mergeSuggestions, mergeSuggestionsDefinition, mergeSuggestionsInputSchema,
@@ -199,6 +206,11 @@ export const tools = {
     handler: undoMergeIssues,
     inputSchema: undoMergeIssuesInputSchema,
   },
+  bulkMergeIssues: {
+    definition: bulkMergeIssuesDefinition,
+    handler: bulkMergeIssues,
+    inputSchema: bulkMergeIssuesInputSchema,
+  },
   resolveDuplicateSuggestion: {
     definition: resolveDuplicateSuggestionDefinition,
     handler: resolveDuplicateSuggestion,
@@ -219,6 +231,11 @@ export const tools = {
     handler: setSuggestionStatus,
     inputSchema: setSuggestionStatusInputSchema,
   },
+  bulkSetSuggestionStatus: {
+    definition: bulkSetSuggestionStatusDefinition,
+    handler: bulkSetSuggestionStatus,
+    inputSchema: bulkSetSuggestionStatusInputSchema,
+  },
   moderateSuggestion: {
     definition: moderateSuggestionDefinition,
     handler: moderateSuggestion,
@@ -233,6 +250,11 @@ export const tools = {
     definition: undoMergeSuggestionsDefinition,
     handler: undoMergeSuggestions,
     inputSchema: undoMergeSuggestionsInputSchema,
+  },
+  bulkMergeSuggestions: {
+    definition: bulkMergeSuggestionsDefinition,
+    handler: bulkMergeSuggestions,
+    inputSchema: bulkMergeSuggestionsInputSchema,
   },
   listDiscordForms: {
     definition: listDiscordFormsDefinition,
@@ -258,6 +280,7 @@ export {
   getSteamScanner, listSteamThreads,
   updateIssue, archiveIssue, unarchiveIssue, mergeIssues, undoMergeIssues, resolveDuplicateSuggestion,
   unmarkDuplicate, bulkUpdateIssues, setSuggestionStatus, moderateSuggestion, mergeSuggestions, undoMergeSuggestions,
+  bulkMergeIssues, bulkMergeSuggestions, bulkSetSuggestionStatus,
   listDiscordForms, createDiscordForm, updateDiscordForm,
   startSentimentCheck, answerSentimentCheck, confirmSentimentCheck, reviseSentimentCheck, cancelSentimentCheck,
 };

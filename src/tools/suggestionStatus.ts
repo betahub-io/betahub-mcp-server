@@ -5,8 +5,8 @@
 
 import { z } from 'zod';
 import { getApiClient, type BetaHubApiClient } from '../api/client.js';
-import type { FeatureRequest } from '../types/betahub.js';
-import type { SetSuggestionStatusInput, ToolResponse } from '../types/mcp.js';
+import type { BulkSetSuggestionStatusResponse, FeatureRequest } from '../types/betahub.js';
+import type { BulkSetSuggestionStatusInput, SetSuggestionStatusInput, ToolResponse } from '../types/mcp.js';
 import { jsonResponse } from './communityShared.js';
 import { formatSuggestion } from './suggestions.js';
 import {
@@ -14,7 +14,9 @@ import {
   WRITE_ANNOTATIONS,
   confirmMany,
   projectIdField,
+  suggestionBulkUpdatePath,
   suggestionIdField,
+  suggestionIdListField,
   suggestionNotFound,
   suggestionPath,
   toWriteError,
@@ -30,6 +32,12 @@ export const setSuggestionStatusInputSchema = {
     .describe(
       'New status. For the moderation queue use moderateSuggestion; for duplicates, mergeSuggestions.'
     ),
+};
+
+export const bulkSetSuggestionStatusInputSchema = {
+  projectId: projectIdField,
+  suggestionIds: suggestionIdListField('The suggestions to change'),
+  status: setSuggestionStatusInputSchema.status,
 };
 
 export const setSuggestionStatusDefinition = {
@@ -67,4 +75,37 @@ export async function setSuggestionStatus(
   }
 
   return jsonResponse({ project_id: projectId, suggestion: formatSuggestion(suggestion) });
+}
+
+export const bulkSetSuggestionStatusDefinition = {
+  title: 'Bulk Set Suggestion Status',
+  description:
+    'Move many published suggestions to one status (open, under_review, planned, started, completed or declined) ' +
+    'in one call, as setSuggestionStatus does for one; each author gets BetaHub\'s own notification. All or none: ' +
+    'when one cannot be changed (not found, waiting in moderation, merged into another), nothing changes and the ' +
+    "error names it; a draft refuses the whole call. Each suggestion counts against this agent's hourly limit of " +
+    'changes. ' +
+    `${FEED_WITH_PREVIOUS_VALUE} ${confirmMany('suggestions')}`,
+  inputSchema: bulkSetSuggestionStatusInputSchema,
+  annotations: { ...WRITE_ANNOTATIONS, idempotentHint: true },
+};
+
+export async function bulkSetSuggestionStatus(
+  { projectId, suggestionIds, status }: BulkSetSuggestionStatusInput,
+  apiClient?: BetaHubApiClient
+): Promise<ToolResponse> {
+  try {
+    const client = apiClient || getApiClient();
+    const result = await client.patch<BulkSetSuggestionStatusResponse>(suggestionBulkUpdatePath(projectId), {
+      feature_request_ids: suggestionIds,
+      status,
+    });
+    return jsonResponse({ project_id: projectId, ...result });
+  } catch (error) {
+    throw toWriteError(
+      error,
+      `set the status of ${suggestionIds.length} suggestions`,
+      `Project ${projectId} not found`
+    );
+  }
 }

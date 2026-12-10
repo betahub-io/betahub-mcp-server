@@ -29,6 +29,13 @@ function idInput() {
   return z.union([z.string().min(1), z.number().int().positive()]).transform(String);
 }
 
+// Most bugs or suggestions one bulk call takes; BetaHub refuses more.
+export const BULK_LIMIT = 100;
+
+function idListInput() {
+  return z.array(idInput()).min(1).max(BULK_LIMIT);
+}
+
 // An id copied from a merge result's `undo`.
 export function undoIdField(source: string) {
   return idInput().describe(source);
@@ -89,6 +96,13 @@ export function scopedIdField(role: string) {
   );
 }
 
+export function scopedIdListField(role: string) {
+  return idListInput().describe(
+    `${role}: 1 to ${BULK_LIMIT} scoped IDs ("74"), or "g-<id>" when scoped_id is null, from listIssues or ` +
+    'searchIssues'
+  );
+}
+
 export const statusField = z
   .string()
   .min(1)
@@ -128,6 +142,17 @@ export function suggestionIdField(role: string) {
   return idInput().describe(
     `${role}: its scoped ID ("12"), or "g-<id>" when scoped_id is null, from listSuggestions or searchSuggestions`
   );
+}
+
+export function suggestionIdListField(role: string) {
+  return idListInput().describe(
+    `${role}: 1 to ${BULK_LIMIT} scoped IDs ("12"), or "g-<id>" when scoped_id is null, from listSuggestions or ` +
+    'searchSuggestions'
+  );
+}
+
+export function suggestionBulkUpdatePath(projectId: string): string {
+  return `projects/${pathSegment(projectId)}/feature_requests/bulk_update.json`;
 }
 
 export function suggestionPath(projectId: string, suggestionId: string, action?: string): string {

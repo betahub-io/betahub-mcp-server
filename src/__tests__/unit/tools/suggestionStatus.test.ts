@@ -5,6 +5,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { z } from 'zod';
 import {
+  bulkSetSuggestionStatus,
+  bulkSetSuggestionStatusDefinition,
+  bulkSetSuggestionStatusInputSchema,
   setSuggestionStatus,
   setSuggestionStatusDefinition,
   setSuggestionStatusInputSchema,
@@ -79,5 +82,53 @@ describe('setSuggestionStatus', () => {
 
     await expect(setSuggestionStatus({ projectId: 'pr-1', suggestionId: '12', status: 'planned' }, client))
       .rejects.toThrow('Failed to set the status of suggestion 12: status must be one of');
+  });
+});
+
+describe('bulkSetSuggestionStatus', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const UPDATED = { updated_count: 2, suggestions: [{ id: '12', status: 'planned' }, { id: 'g-34', status: 'planned' }] };
+
+  it('is a reversible, idempotent write that names the hourly limit and all-or-none', () => {
+    expect(bulkSetSuggestionStatusDefinition.annotations).toEqual({
+      readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true,
+    });
+    expect(bulkSetSuggestionStatusDefinition.description).toContain('hourly limit');
+    expect(bulkSetSuggestionStatusDefinition.description).toContain('nothing changes');
+    expect(bulkSetSuggestionStatusDefinition.description).toContain('Confirm with the user before changing many suggestions');
+  });
+
+  it('takes 1 to 100 suggestions and a status of the public workflow', () => {
+    const schema = z.object(bulkSetSuggestionStatusInputSchema);
+
+    expect(schema.parse({ projectId: 'pr-1', suggestionIds: [12, 'g-34'], status: 'planned' }).suggestionIds)
+      .toEqual(['12', 'g-34']);
+    expect(() => schema.parse({ projectId: 'pr-1', suggestionIds: [], status: 'planned' })).toThrow();
+    expect(() => schema.parse({ projectId: 'pr-1', suggestionIds: ['12'], status: 'rejected' })).toThrow();
+  });
+
+  it('sets the status of the listed suggestions as one PATCH', async () => {
+    const { client, sent } = clientAnswering(200, UPDATED);
+
+    const result = parseResult(await bulkSetSuggestionStatus({
+      projectId: 'pr-1', suggestionIds: ['12', 'g-34'], status: 'planned',
+    }, client));
+
+    expect(sent()).toEqual({
+      url: `${API_BASE}projects/pr-1/feature_requests/bulk_update.json`,
+      method: 'PATCH',
+      body: { feature_request_ids: ['12', 'g-34'], status: 'planned' },
+    });
+    expect(result).toEqual({ project_id: 'pr-1', ...UPDATED });
+  });
+
+  it("passes on BetaHub's reason when none changed", async () => {
+    const { client } = clientAnswering(422, { error: 'Waiting in moderation, approve or reject them: 12' });
+
+    await expect(bulkSetSuggestionStatus({ projectId: 'pr-1', suggestionIds: ['12'], status: 'planned' }, client))
+      .rejects.toThrow('Failed to set the status of 1 suggestions: Waiting in moderation, approve or reject them: 12');
   });
 });

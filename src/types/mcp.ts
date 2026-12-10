@@ -205,6 +205,13 @@ export interface MergeIssuesInput {
   asRegression?: boolean;
 }
 
+export interface BulkMergeIssuesInput {
+  projectId: string;
+  targetIssueId: string;
+  duplicateIssueIds: string[];
+  asRegression?: boolean;
+}
+
 export interface UndoMergeIssuesInput {
   projectId: string;
   targetIssueId: string;
@@ -236,6 +243,12 @@ export interface SetSuggestionStatusInput {
   status: SuggestionWorkflowStatus;
 }
 
+export interface BulkSetSuggestionStatusInput {
+  projectId: string;
+  suggestionIds: string[];
+  status: SuggestionWorkflowStatus;
+}
+
 export interface ModerateSuggestionInput {
   projectId: string;
   suggestionId: string;
@@ -246,6 +259,12 @@ export interface MergeSuggestionsInput {
   projectId: string;
   targetSuggestionId: string;
   duplicateSuggestionId: string;
+}
+
+export interface BulkMergeSuggestionsInput {
+  projectId: string;
+  targetSuggestionId: string;
+  duplicateSuggestionIds: string[];
 }
 
 export interface UndoMergeSuggestionsInput {

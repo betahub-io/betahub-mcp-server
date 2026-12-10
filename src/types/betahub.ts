@@ -145,6 +145,23 @@ export interface MergeSuggestionsResponse {
   undo: { merged_feature_request_id: string; previous_status: string };
 }
 
+// merge_many: every listed bug merged, or (into a fixed bug) recorded as a regression; none when one could not be.
+export interface BulkMergeIssuesResponse {
+  issue: string;
+  merged: Array<Omit<IssuesMergedResponse, 'issue'>>;
+  regressions: string[];
+}
+
+export interface BulkMergeSuggestionsResponse {
+  suggestion: string;
+  merged: Array<Omit<MergeSuggestionsResponse, 'suggestion'>>;
+}
+
+export interface BulkSetSuggestionStatusResponse {
+  updated_count: number;
+  suggestions: Array<{ id: string; status: string }>;
+}
+
 export interface UndoMergeSuggestionsResponse {
   suggestion: string;
   status: string;
