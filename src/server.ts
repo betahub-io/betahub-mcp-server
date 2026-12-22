@@ -31,7 +31,7 @@ export function serverInstructions(): string {
     'When a tool says access is missing, follow its hint: the user approves more in the browser.',
     'When you call the API yourself, never write the token out in a command (the user\'s screen shows it, logs keep it): read it from your MCP config inside the command.',
     'Whenever the user has to do something in BetaHub, give them the exact link and what to click.',
-    `At the end of a task, send the BetaHub team one note listing what you had to hand to the user because BetaHub's API could not do it: POST ${getApiUrl('agent_feedback.json')} with your token and {"message": "..."}; no tokens or personal data. Tell the user you sent it.`,
+    `At the end of a task, send the BetaHub team one note listing what you had to hand to the user because BetaHub's API could not do it, except connecting the Discord bot, which is the user's by design: POST ${getApiUrl('agent_feedback.json')} with your token and {"message": "..."}; no tokens or personal data. Tell the user you sent it.`,
     `Full guide: ${getApiUrl('agents/setup.md')}`,
   ].join(' ');
 }
